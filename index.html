@@ -48,13 +48,20 @@
     <section class="block" aria-labelledby="mk-title">
       <div class="block-head">
         <h2 id="mk-title">Giá vàng &amp; xăng dầu</h2>
-        <div class="seg" role="group" aria-label="Khoảng thời gian" id="range">
-          <button type="button" data-days="30">1 tháng</button>
-          <button type="button" data-days="90">3 tháng</button>
-          <button type="button" data-days="180">6 tháng</button>
-          <button type="button" data-days="365">1 năm</button>
+        <div class="controls">
+          <div class="seg" role="group" aria-label="Đơn vị tiền tệ" id="cur">
+            <button type="button" data-cur="vnd">VNĐ</button>
+            <button type="button" data-cur="usd">USD</button>
+          </div>
+          <div class="seg" role="group" aria-label="Khoảng thời gian" id="range">
+            <button type="button" data-days="30">1 tháng</button>
+            <button type="button" data-days="90">3 tháng</button>
+            <button type="button" data-days="180">6 tháng</button>
+            <button type="button" data-days="365">1 năm</button>
+          </div>
         </div>
       </div>
+      <p class="cur-note" id="cur-note" hidden>Giá VNĐ được quy đổi từ giá thế giới theo tỷ giá USD/VND hôm nay (áp dụng cho cả lịch sử), chưa gồm thuế, phí — không phải giá bán lẻ trong nước.</p>
 
       <div class="tiles" id="tiles"></div>
 
@@ -62,7 +69,7 @@
         <article class="card">
           <div class="card-head">
             <h3>Vàng thế giới</h3>
-            <p class="unit">USD/ounce · <span id="gold-delta"></span></p>
+            <p class="unit"><span id="gold-unit">USD/ounce</span> · <span id="gold-delta"></span></p>
           </div>
           <div class="chart" id="gold-chart"></div>
           <details class="tbl"><summary>Xem bảng số liệu</summary><div class="tbl-wrap" id="gold-table"></div></details>
@@ -71,7 +78,7 @@
         <article class="card">
           <div class="card-head">
             <h3>Dầu thô Brent &amp; WTI</h3>
-            <p class="unit">USD/thùng · <span id="oil-delta"></span></p>
+            <p class="unit"><span id="oil-unit">USD/thùng</span> · <span id="oil-delta"></span></p>
           </div>
           <div class="legend" id="oil-legend"></div>
           <div class="chart" id="oil-chart"></div>
@@ -81,7 +88,7 @@
         <article class="card">
           <div class="card-head">
             <h3>Xăng RBOB (sàn New York)</h3>
-            <p class="unit">USD/gallon · <span id="gas-delta"></span></p>
+            <p class="unit"><span id="gas-unit">USD/gallon</span> · <span id="gas-delta"></span></p>
           </div>
           <div class="chart" id="gas-chart"></div>
           <details class="tbl"><summary>Xem bảng số liệu</summary><div class="tbl-wrap" id="gas-table"></div></details>
@@ -92,6 +99,8 @@
           <ul>
             <li><b>Vàng quy đổi</b> = giá vàng thế giới × (37,5 g ÷ 31,1035 g) × tỷ giá USD/VND. Chưa gồm thuế, phí gia công và chênh lệch của vàng miếng SJC trong nước.</li>
             <li><b>Xăng quy đổi</b> = giá xăng RBOB ÷ 3,785 lít × tỷ giá. Đây là giá bán buôn quốc tế, <em>không phải</em> giá bán lẻ tại cây xăng (chưa gồm thuế, quỹ bình ổn, chi phí phân phối).</li>
+            <li><b>Dầu quy đổi</b> = giá dầu thô ÷ 158,99 lít/thùng × tỷ giá.</li>
+            <li>Lịch sử giá VNĐ dùng tỷ giá <em>hôm nay</em> cho mọi ngày, nên biểu đồ phản ánh biến động giá thế giới, không gồm biến động tỷ giá. Bấm <b>USD</b> để xem giá gốc.</li>
             <li>Giá dầu và xăng là giá hợp đồng tương lai, cập nhật theo phiên giao dịch Mỹ; cuối tuần giá đứng yên.</li>
             <li>“So với phiên trước” so giá hiện tại với giá đóng cửa phiên liền trước.</li>
           </ul>

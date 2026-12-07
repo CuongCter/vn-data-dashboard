@@ -93,6 +93,9 @@ select {
   border-radius: 9px; padding: 6px 10px;
 }
 
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.cur-note { margin: -4px 0 12px; color: var(--ink-2); font-size: 12.5px; }
+.tile .alt { font-size: 12px; color: var(--ink-2); margin-top: 1px; overflow-wrap: anywhere; }
 .seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 2px; }
 .seg button {
   font: inherit; font-size: 13px; color: var(--ink-2); background: transparent; border: 0;
@@ -145,7 +148,7 @@ select {
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
 .tile .label { font-size: 12.5px; color: var(--ink-2); }
 .tile .value { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin-top: 2px; overflow-wrap: anywhere; }
-.tile .value small { font-size: 12.5px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.tile .value small { font-size: 12.5px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; white-space: nowrap; display: inline-block; }
 .tile .delta { font-size: 12.5px; margin-top: 2px; }
 .delta.up { color: var(--up); }
 .delta.down { color: var(--down); }
