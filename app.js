@@ -337,6 +337,48 @@ function tile(label, valueHTML, deltaH) {
   return `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${valueHTML}</div>${deltaH}</div>`;
 }
 
+// ---------- đơn vị tiền tệ: VNĐ (mặc định) hoặc USD gốc ----------
+const BARREL_L = 158.987294928; // 1 thùng dầu = 158,987 lít
+const UNITS = {
+  gold: {
+    usd: { unit: 'USD/ounce', d: 2, axisD: 0, conv: (v) => v },
+    vnd: { unit: 'triệu đ/lượng', d: 2, axisD: 0, conv: (v, fx) => (v * OZ_TO_LUONG * fx) / 1e6 },
+  },
+  oil: {
+    usd: { unit: 'USD/thùng', d: 2, axisD: 0, conv: (v) => v },
+    vnd: { unit: 'đ/lít', d: 0, axisD: 0, conv: (v, fx) => (v / BARREL_L) * fx },
+  },
+  gas: {
+    usd: { unit: 'USD/gallon', d: 3, axisD: 2, conv: (v) => v },
+    vnd: { unit: 'đ/lít', d: 0, axisD: 0, conv: (v, fx) => (v / GALLON_L) * fx },
+  },
+};
+let currency = store.get('cur', 'vnd') === 'usd' ? 'usd' : 'vnd';
+const curEl = $('#cur');
+const syncCur = () => curEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cur === currency)));
+curEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-cur]');
+  if (!b) return;
+  currency = b.dataset.cur;
+  store.set('cur', currency);
+  syncCur();
+  renderMarket();
+});
+syncCur();
+
+// Đơn vị đang hiển thị (không có tỷ giá thì buộc về USD) và đơn vị còn lại để tham chiếu
+const unitsFor = (kind, fx) => {
+  const cur = fx ? currency : 'usd';
+  return { main: UNITS[kind][cur], alt: fx ? UNITS[kind][cur === 'vnd' ? 'usd' : 'vnd'] : null };
+};
+
+function priceTile(label, kind, usd, pctVal, fx) {
+  if (usd == null) return tile(label, '—', deltaHTML(null));
+  const { main, alt } = unitsFor(kind, fx);
+  const altLine = alt ? `<div class="alt">≈ ${fmt(alt.conv(usd, fx), alt.d)} ${esc(alt.unit)}</div>` : '';
+  return tile(label, `${fmt(main.conv(usd, fx), main.d)} <small>${esc(main.unit)}</small>`, altLine + deltaHTML(pctVal, 'phiên trước'));
+}
+
 function renderMarket() {
   const m = market;
   if (!m) return;
@@ -344,69 +386,68 @@ function renderMarket() {
   const goldPrice = m.goldSpot?.price ?? m.gold?.price;
   const goldPct = m.gold ? pct(m.gold.price, m.gold.prev) : null;
 
-  const tiles = [];
-  tiles.push(tile('Vàng thế giới', goldPrice ? `${fmt(goldPrice, 2)} <small>USD/oz</small>` : '—', deltaHTML(goldPct, 'phiên trước')));
-  tiles.push(tile('Vàng quy đổi', goldPrice && fx ? `${fmt((goldPrice * OZ_TO_LUONG * fx) / 1e6, 2)} <small>triệu đ/lượng</small>` : '—', deltaHTML(goldPct, 'phiên trước')));
-  tiles.push(tile('Dầu Brent', m.brent ? `${fmt(m.brent.price, 2)} <small>USD/thùng</small>` : '—', deltaHTML(m.brent && pct(m.brent.price, m.brent.prev), 'phiên trước')));
-  tiles.push(tile('Xăng quốc tế quy đổi', m.gasoline && fx ? `${fmt((m.gasoline.price / GALLON_L) * fx)} <small>đ/lít</small>` : '—', deltaHTML(m.gasoline && pct(m.gasoline.price, m.gasoline.prev), 'phiên trước')));
-  tiles.push(tile('Tỷ giá USD/VND', fx ? `${fmt(fx)} <small>đ</small>` : '—', `<div class="delta flat">cập nhật ${m.fx?.time ? esc(fDayMonth.format(m.fx.time)) : '—'}</div>`));
+  const tiles = [
+    priceTile('Vàng thế giới', 'gold', goldPrice, goldPct, fx),
+    priceTile('Dầu Brent', 'oil', m.brent?.price, m.brent && pct(m.brent.price, m.brent.prev), fx),
+    priceTile('Dầu WTI', 'oil', m.wti?.price, m.wti && pct(m.wti.price, m.wti.prev), fx),
+    priceTile('Xăng RBOB (bán buôn)', 'gas', m.gasoline?.price, m.gasoline && pct(m.gasoline.price, m.gasoline.prev), fx),
+    tile('Tỷ giá USD/VND', fx ? `${fmt(fx)} <small>đ</small>` : '—', `<div class="delta flat">cập nhật ${m.fx?.time ? esc(fDayMonth.format(m.fx.time)) : '—'}</div>`),
+  ];
   $('#tiles').innerHTML = tiles.join('');
+  $('#cur-note').hidden = !(fx && currency === 'vnd');
 
   const fmtX = (t) => (rangeDays > 180 ? fMonthYear.format(t) : fDayMonth.format(t));
   const fmtTipX = (t) => fFullDate.format(t);
 
-  // Vàng
-  const goldPts = sliceDays(m.gold?.points, rangeDays);
-  if (goldPts.length) {
-    lineChart($('#gold-chart'), {
-      label: 'Giá vàng thế giới, USD/ounce',
-      series: [{ name: 'Vàng (COMEX)', color: 'var(--series-1)', points: goldPts }],
-      fmtY: (v) => fmt(v), fmtTip: (v) => fmt(v, 2) + ' USD', fmtX, fmtTipX,
-      tipExtra: (t) => {
-        const p = goldPts.find((q) => q[0] === t);
-        return p && fx ? `<div class="t-row"><span>≈ quy đổi</span><b>${fmt((p[1] * OZ_TO_LUONG * fx) / 1e6, 1)} tr đ/lượng</b></div>` : '';
-      },
-    });
-    renderTable($('#gold-table'), ['Ngày', 'USD/oz', 'Triệu đ/lượng*'],
-      [...goldPts].reverse().map(([t, v]) => [fFullDate.format(t), fmt(v, 2), fx ? fmt((v * OZ_TO_LUONG * fx) / 1e6, 2) : '—']));
-  } else chartMessage($('#gold-chart'), 'Không tải được giá vàng' + (m.errors?.gold ? ` (${m.errors.gold})` : ''));
-  $('#gold-delta').textContent = rangeDelta(goldPts);
+  // Vẽ một biểu đồ giá theo đơn vị đang chọn; tooltip và bảng kèm đơn vị còn lại
+  function priceChart(key, kind, title, seriesDefs, errMsg) {
+    const { main, alt } = unitsFor(kind, fx);
+    const toMain = ([t, v]) => [t, main.conv(v, fx)];
+    const raw = seriesDefs.map((s) => ({ ...s, raw: sliceDays(s.points, rangeDays) })).filter((s) => s.raw.length);
+    $(`#${key}-unit`).textContent = main.unit;
+    $(`#${key}-delta`).textContent = raw.length ? (raw.length > 1 ? raw[0].name + ' ' : '') + rangeDelta(raw[0].raw) : '';
+    const legend = $(`#${key}-legend`);
+    if (legend) legend.innerHTML = raw.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+    if (!raw.length) { chartMessage($(`#${key}-chart`), errMsg); $(`#${key}-table`).innerHTML = ''; return; }
 
-  // Dầu
-  const brentPts = sliceDays(m.brent?.points, rangeDays);
-  const wtiPts = sliceDays(m.wti?.points, rangeDays);
-  const oilSeries = [
-    { name: 'Brent', color: 'var(--series-1)', points: brentPts },
-    { name: 'WTI', color: 'var(--series-2)', points: wtiPts },
-  ].filter((s) => s.points.length);
-  $('#oil-legend').innerHTML = oilSeries.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
-  if (oilSeries.length) {
-    lineChart($('#oil-chart'), {
-      label: 'Giá dầu thô Brent và WTI, USD/thùng',
-      series: oilSeries, fmtY: (v) => fmt(v), fmtTip: (v) => fmt(v, 2) + ' USD', fmtX, fmtTipX,
+    const rawByT = raw.map((s) => new Map(s.raw));
+    lineChart($(`#${key}-chart`), {
+      label: `${title}, ${main.unit}`,
+      left: main.conv(raw[0].raw.at(-1)[1], fx) >= 1000 ? 54 : 46,
+      series: raw.map((s) => ({ name: s.name, color: s.color, points: s.raw.map(toMain) })),
+      fmtY: (v) => fmt(v, main.axisD),
+      fmtTip: (v) => `${fmt(v, main.d)} ${main.unit}`,
+      fmtX, fmtTipX,
+      tipExtra: alt
+        ? (t) => raw.map((s, i) => {
+            const v = rawByT[i].get(t);
+            return v == null ? '' : `<div class="t-row"><span class="muted">≈ ${raw.length > 1 ? esc(s.name) : 'tương đương'}</span><b class="muted">${fmt(alt.conv(v, fx), alt.d)} ${esc(alt.unit)}</b></div>`;
+          }).join('')
+        : null,
     });
-    const wtiMap = new Map(wtiPts.map(([t, v]) => [fDayMonth.format(t) + fMonthYear.format(t), v]));
-    renderTable($('#oil-table'), ['Ngày', 'Brent', 'WTI'],
-      [...brentPts].reverse().map(([t, v]) => [fFullDate.format(t), fmt(v, 2), fmt(wtiMap.get(fDayMonth.format(t) + fMonthYear.format(t)), 2)]));
-  } else chartMessage($('#oil-chart'), 'Không tải được giá dầu');
-  $('#oil-delta').textContent = brentPts.length ? 'Brent ' + rangeDelta(brentPts) : '';
 
-  // Xăng
-  const gasPts = sliceDays(m.gasoline?.points, rangeDays);
-  if (gasPts.length) {
-    lineChart($('#gas-chart'), {
-      label: 'Giá xăng RBOB, USD/gallon',
-      series: [{ name: 'Xăng RBOB', color: 'var(--series-1)', points: gasPts }],
-      fmtY: (v) => fmt(v, 2), fmtTip: (v) => fmt(v, 3) + ' USD/gal', fmtX, fmtTipX,
-      tipExtra: (t) => {
-        const p = gasPts.find((q) => q[0] === t);
-        return p && fx ? `<div class="t-row"><span>≈ quy đổi</span><b>${fmt((p[1] / GALLON_L) * fx)} đ/lít</b></div>` : '';
-      },
+    // Bảng: mỗi chuỗi một cột theo đơn vị đang chọn; một chuỗi thì thêm cột đơn vị còn lại
+    const cols = ['Ngày', ...raw.map((s) => (raw.length > 1 ? `${s.name} (${main.unit})` : main.unit))];
+    if (raw.length === 1 && alt) cols.push(alt.unit);
+    const rows = [...raw[0].raw].reverse().map(([t, v]) => {
+      const r = [fFullDate.format(t), ...raw.map((s, i) => {
+        const sv = i === 0 ? v : nearest(s.raw, t)[1];
+        return fmt(main.conv(sv, fx), main.d);
+      })];
+      if (raw.length === 1 && alt) r.push(fmt(alt.conv(v, fx), alt.d));
+      return r;
     });
-    renderTable($('#gas-table'), ['Ngày', 'USD/gallon', 'đ/lít*'],
-      [...gasPts].reverse().map(([t, v]) => [fFullDate.format(t), fmt(v, 3), fx ? fmt((v / GALLON_L) * fx) : '—']));
-  } else chartMessage($('#gas-chart'), 'Không tải được giá xăng' + (m.errors?.gasoline ? ` (${m.errors.gasoline})` : ''));
-  $('#gas-delta').textContent = rangeDelta(gasPts);
+    renderTable($(`#${key}-table`), cols, rows);
+  }
+
+  priceChart('gold', 'gold', 'Giá vàng thế giới', [{ name: 'Vàng (COMEX)', color: 'var(--series-1)', points: m.gold?.points }],
+    'Không tải được giá vàng' + (m.errors?.gold ? ` (${m.errors.gold})` : ''));
+  priceChart('oil', 'oil', 'Giá dầu thô Brent và WTI', [
+    { name: 'Brent', color: 'var(--series-1)', points: m.brent?.points },
+    { name: 'WTI', color: 'var(--series-2)', points: m.wti?.points },
+  ], 'Không tải được giá dầu');
+  priceChart('gas', 'gas', 'Giá xăng RBOB', [{ name: 'Xăng RBOB', color: 'var(--series-1)', points: m.gasoline?.points }],
+    'Không tải được giá xăng' + (m.errors?.gasoline ? ` (${m.errors.gasoline})` : ''));
 }
 
 async function loadMarket() {
