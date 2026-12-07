@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bảng dữ liệu hằng ngày</title>
+  <meta name="description" content="Thời tiết, giá vàng và giá xăng dầu từ các nguồn dữ liệu công khai, tự làm mới." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23257de0'/%3E%3Cpath d='M7 22l6-7 5 4 7-9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Bảng dữ liệu hằng ngày</h1>
+      <p class="sub">Thời tiết · Giá vàng · Giá xăng dầu — từ nguồn công khai, tự làm mới mỗi 10 phút</p>
+    </div>
+    <div class="top-actions">
+      <span id="updated" class="muted" aria-live="polite"></span>
+      <button id="refresh" class="btn" type="button">Làm mới</button>
+      <button id="theme" class="btn icon" type="button" aria-label="Đổi giao diện sáng / tối" title="Đổi giao diện sáng / tối">◐</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- THỜI TIẾT -->
+    <section class="block" aria-labelledby="wx-title">
+      <div class="block-head">
+        <h2 id="wx-title">Thời tiết</h2>
+        <label class="select">
+          <span class="sr-only">Chọn thành phố</span>
+          <select id="city"></select>
+        </label>
+      </div>
+      <div class="grid wx-grid">
+        <article class="card now" id="wx-now"><div class="skeleton"></div></article>
+        <article class="card">
+          <div class="card-head">
+            <h3>Nhiệt độ 48 giờ tới</h3>
+            <p class="unit">°C · di chuột để xem chi tiết</p>
+          </div>
+          <div class="chart" id="wx-chart"></div>
+        </article>
+      </div>
+      <div class="days" id="wx-days" aria-label="Dự báo 7 ngày"></div>
+    </section>
+
+    <!-- GIÁ CẢ -->
+    <section class="block" aria-labelledby="mk-title">
+      <div class="block-head">
+        <h2 id="mk-title">Giá vàng &amp; xăng dầu</h2>
+        <div class="seg" role="group" aria-label="Khoảng thời gian" id="range">
+          <button type="button" data-days="30">1 tháng</button>
+          <button type="button" data-days="90">3 tháng</button>
+          <button type="button" data-days="180">6 tháng</button>
+          <button type="button" data-days="365">1 năm</button>
+        </div>
+      </div>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="grid two">
+        <article class="card">
+          <div class="card-head">
+            <h3>Vàng thế giới</h3>
+            <p class="unit">USD/ounce · <span id="gold-delta"></span></p>
+          </div>
+          <div class="chart" id="gold-chart"></div>
+          <details class="tbl"><summary>Xem bảng số liệu</summary><div class="tbl-wrap" id="gold-table"></div></details>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Dầu thô Brent &amp; WTI</h3>
+            <p class="unit">USD/thùng · <span id="oil-delta"></span></p>
+          </div>
+          <div class="legend" id="oil-legend"></div>
+          <div class="chart" id="oil-chart"></div>
+          <details class="tbl"><summary>Xem bảng số liệu</summary><div class="tbl-wrap" id="oil-table"></div></details>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Xăng RBOB (sàn New York)</h3>
+            <p class="unit">USD/gallon · <span id="gas-delta"></span></p>
+          </div>
+          <div class="chart" id="gas-chart"></div>
+          <details class="tbl"><summary>Xem bảng số liệu</summary><div class="tbl-wrap" id="gas-table"></div></details>
+        </article>
+
+        <article class="card notes">
+          <h3>Cách đọc số liệu</h3>
+          <ul>
+            <li><b>Vàng quy đổi</b> = giá vàng thế giới × (37,5 g ÷ 31,1035 g) × tỷ giá USD/VND. Chưa gồm thuế, phí gia công và chênh lệch của vàng miếng SJC trong nước.</li>
+            <li><b>Xăng quy đổi</b> = giá xăng RBOB ÷ 3,785 lít × tỷ giá. Đây là giá bán buôn quốc tế, <em>không phải</em> giá bán lẻ tại cây xăng (chưa gồm thuế, quỹ bình ổn, chi phí phân phối).</li>
+            <li>Giá dầu và xăng là giá hợp đồng tương lai, cập nhật theo phiên giao dịch Mỹ; cuối tuần giá đứng yên.</li>
+            <li>“So với phiên trước” so giá hiện tại với giá đóng cửa phiên liền trước.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Nguồn: <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a> (thời tiết, chất lượng không khí) ·
+    <a href="https://gold-api.com/" rel="noopener" target="_blank">gold-api.com</a> (giá vàng giao ngay) ·
+    Yahoo Finance (lịch sử vàng, dầu, xăng) ·
+    <a href="https://www.exchangerate-api.com/" rel="noopener" target="_blank">ExchangeRate-API</a> (tỷ giá).
+    Số liệu chỉ để tham khảo.
+  </footer>
+
+  <div class="tip" id="tip" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

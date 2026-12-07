@@ -1,0 +1,10 @@
+{
+  "name": "vn-data-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard thời tiết, giá vàng, giá xăng dầu từ nguồn công khai",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.mjs"
+  }
+}
